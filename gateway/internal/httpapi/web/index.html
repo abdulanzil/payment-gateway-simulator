@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gateway Console</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #14161a;
+    --muted: #6b7280;
+    --line: #e5e7eb;
+    --paper: #ffffff;
+    --panel: #f8f9fa;
+    --panel2: #f1f3f5;
+    --blue: #1e4fd8;
+    --green: #1d7a46;
+    --red: #c4372b;
+    --amber: #b45309;
+    --accent: #d94b3b;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Inter', system-ui, sans-serif;
+    color: var(--ink); background: var(--paper);
+    font-size: 14px; line-height: 1.5;
+  }
+  .mono { font-family: 'IBM Plex Mono', monospace; }
+
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 16px; padding: 16px 24px; border-bottom: 2px solid var(--ink); flex-wrap: wrap;
+  }
+  header .brand h1 { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+  header .brand p { font-size: 12px; color: var(--muted); }
+  header .right { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
+  .wallet { text-align: right; }
+  .wallet .label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.09em; color: var(--muted); }
+  .wallet .bal { font-family: 'IBM Plex Mono', monospace; font-size: 20px; font-weight: 600; }
+  .stats { display: flex; gap: 16px; font-family: 'IBM Plex Mono', monospace; font-size: 13px; }
+  .stats b { font-weight: 600; }
+  .ok { color: var(--green); } .bad { color: var(--red); } .warn { color: var(--amber); }
+  header button.reset {
+    width: auto; margin: 0; padding: 8px 14px; font-size: 12px;
+    background: var(--paper); color: var(--ink); border: 1px solid var(--ink); border-radius: 4px;
+    font-family: inherit; font-weight: 600; cursor: pointer;
+  }
+  header button.reset:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  main { display: grid; grid-template-columns: 340px 1fr; min-height: calc(100vh - 64px); }
+  aside { border-right: 1px solid var(--line); background: var(--panel); overflow-y: auto;
+          position: sticky; top: 0; align-self: start; max-height: 100vh; }
+  .side-tabs { display: flex; border-bottom: 1px solid var(--line); }
+  .side-tabs button {
+    flex: 1; width: auto; margin: 0; border: none; border-radius: 0; background: var(--panel2);
+    color: var(--muted); font-family: inherit; font-size: 12px; font-weight: 600; padding: 11px 8px; cursor: pointer;
+    text-transform: uppercase; letter-spacing: 0.06em;
+  }
+  .side-tabs button.active { background: var(--panel); color: var(--ink); box-shadow: inset 0 -2px 0 var(--ink); }
+  .side-body { padding: 18px; }
+  .side-body.hidden, .tabview.hidden, .lesson .body.hidden { display: none; }
+
+  h2.eyebrow {
+    font-size: 11px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 0.08em; color: var(--muted); margin-bottom: 12px;
+  }
+  section + section { margin-top: 26px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+  input, select {
+    width: 100%; padding: 7px 9px; border: 1px solid var(--line); border-radius: 4px;
+    font-family: 'IBM Plex Mono', monospace; font-size: 13px; background: var(--paper);
+  }
+  input:focus, select:focus { outline: 2px solid var(--blue); outline-offset: -1px; }
+  button {
+    width: 100%; margin-top: 12px; padding: 9px; border: none; border-radius: 4px;
+    background: var(--ink); color: var(--paper); font-family: inherit;
+    font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  button:hover { background: var(--blue); }
+  button.secondary { background: var(--paper); color: var(--ink); border: 1px solid var(--ink); }
+  button.secondary:hover { background: var(--panel2); }
+  button.small { margin-top: 8px; padding: 7px; font-size: 12px; }
+  .switch-row { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
+  .switch-row span { font-size: 13px; }
+  .pill { font-family: 'IBM Plex Mono', monospace; font-size: 11px; padding: 2px 8px; border-radius: 10px; border: 1px solid currentColor; }
+  .cardinfo {
+    margin-top: 10px; padding: 10px 12px; background: var(--panel2); border-left: 3px solid var(--blue);
+    border-radius: 3px; font-size: 12px; color: #333;
+  }
+
+  /* Lessons */
+  .lesson { border: 1px solid var(--line); border-radius: 6px; margin-bottom: 10px; background: var(--paper); overflow: hidden; }
+  .lesson .head { display: grid; grid-template-columns: 26px 1fr; gap: 10px; align-items: start; padding: 12px 14px; cursor: pointer; }
+  .lesson .head:hover { background: var(--panel2); }
+  .lesson .num { font-family: 'IBM Plex Mono', monospace; font-weight: 600; color: var(--accent); border: 1px solid var(--accent); border-radius: 4px; text-align: center; font-size: 12px; padding: 1px 0; }
+  .lesson .head .t { font-weight: 600; font-size: 13px; }
+  .lesson .head .d { font-size: 12px; color: var(--muted); }
+  .lesson .body { padding: 4px 14px 16px 50px; border-top: 1px dashed var(--line); }
+  .lesson .body p { font-size: 12.5px; margin: 10px 0; }
+  .lesson .watch { background: var(--panel2); border-radius: 4px; padding: 8px 10px; font-size: 12px; color: #333; }
+  .lesson .watch b { color: var(--ink); }
+
+  /* Feed */
+  .feed-wrap { display: flex; flex-direction: column; min-height: 0; }
+  .feed-tabs { display: flex; gap: 4px; padding: 14px 24px 0; }
+  .feed-tabs button {
+    width: auto; margin: 0; background: transparent; color: var(--muted); border: none; border-radius: 0;
+    font-family: inherit; font-weight: 600; font-size: 13px; padding: 8px 4px; margin-right: 18px; cursor: pointer;
+  }
+  .feed-tabs button.active { color: var(--ink); box-shadow: inset 0 -2px 0 var(--ink); }
+  .feed { padding: 16px 24px 40px; overflow-y: auto; }
+  .feed .hint { font-size: 12px; color: var(--muted); margin-bottom: 14px; }
+
+  .payment { border: 1px solid var(--line); border-radius: 6px; margin-bottom: 10px; overflow: hidden; }
+  .payment summary {
+    display: grid; grid-template-columns: 110px 90px 1fr 150px; gap: 12px; align-items: center;
+    padding: 11px 14px; cursor: pointer; list-style: none; font-family: 'IBM Plex Mono', monospace; font-size: 13px;
+  }
+  .payment summary::-webkit-details-marker { display: none; }
+  .payment summary:hover { background: var(--panel); }
+  .payment .amount { font-weight: 600; }
+  .payment .id { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+  .status { font-weight: 600; text-align: right; }
+  .trace { border-top: 1px solid var(--line); padding: 14px 16px; background: var(--panel); }
+  .trace h3 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 12px 0 8px; }
+  .trace h3:first-child { margin-top: 0; }
+  .event { display: grid; grid-template-columns: 74px 190px 1fr; gap: 12px; font-family: 'IBM Plex Mono', monospace; font-size: 12px; padding: 3px 0; }
+  .event .t { color: var(--muted); }
+  .event .detail { color: var(--muted); word-break: break-all; }
+  .wh { display: grid; grid-template-columns: 170px 90px 1fr; gap: 12px; font-family: 'IBM Plex Mono', monospace; font-size: 12px; padding: 3px 0; }
+  .rowacts { margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .rowacts button { width: auto; margin: 0; }
+  .empty { color: var(--muted); padding: 40px 0; text-align: center; }
+
+  /* Reconciliation */
+  .recon-summary { display: flex; gap: 24px; flex-wrap: wrap; margin-bottom: 16px; }
+  .recon-summary .metric { font-family: 'IBM Plex Mono', monospace; }
+  .recon-summary .metric .n { font-size: 20px; font-weight: 600; }
+  .recon-summary .metric .l { font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
+  table.recon { width: 100%; border-collapse: collapse; font-family: 'IBM Plex Mono', monospace; font-size: 12px; }
+  table.recon th { text-align: left; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; font-size: 10.5px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  table.recon td { padding: 9px 10px; border-bottom: 1px solid var(--line); }
+  table.recon tr.orphan td { background: #fdecea; }
+  table.recon tr.matched td .v { color: var(--green); }
+  table.recon tr.orphan td .v { color: var(--red); font-weight: 600; }
+  table.recon tr.reversed td .v { color: var(--amber); }
+  .verdict { font-weight: 600; }
+
+  /* Toasts */
+  #toasts { position: fixed; right: 20px; bottom: 20px; display: flex; flex-direction: column; gap: 8px; z-index: 50; }
+  .toast {
+    background: var(--ink); color: #fff; padding: 11px 14px; border-radius: 6px; font-size: 13px;
+    max-width: 340px; box-shadow: 0 6px 20px rgba(0,0,0,0.18); animation: rise 0.18s ease-out;
+    border-left: 3px solid var(--blue);
+  }
+  .toast.ok { border-left-color: #37c871; } .toast.bad { border-left-color: #ff6a5c; } .toast.warn { border-left-color: #f0b34e; }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+  @media (max-width: 860px) {
+    main { grid-template-columns: 1fr; }
+    aside { border-right: none; border-bottom: 1px solid var(--line); position: static; max-height: none; }
+    .payment summary { grid-template-columns: 90px 1fr 120px; }
+    .payment .id { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>Gateway Console</h1>
+    <p>Payment flow simulator: bank, webhooks and failure cases.</p>
+  </div>
+  <div class="right">
+    <div class="wallet">
+      <div class="label">Customer wallet</div>
+      <div class="bal mono" id="wallet">₹—</div>
+    </div>
+    <div class="stats mono">
+      <span class="ok"><b id="stat-approved">0</b> approved</span>
+      <span class="warn"><b id="stat-declined">0</b> declined</span>
+      <span class="bad"><b id="stat-failed">0</b> failed</span>
+      <span class="warn"><b id="stat-unknown">0</b> unknown</span>
+    </div>
+    <button class="reset" id="reset">Reset everything</button>
+  </div>
+</header>
+
+<main>
+  <aside>
+    <div class="side-tabs">
+      <button id="tab-lessons" class="active" onclick="showSide('lessons')">Guided lessons</button>
+      <button id="tab-sandbox" onclick="showSide('sandbox')">Sandbox</button>
+    </div>
+
+    <!-- LESSONS -->
+    <div class="side-body" id="side-lessons">
+      <div id="lessons"></div>
+    </div>
+
+    <!-- SANDBOX -->
+    <div class="side-body hidden" id="side-sandbox">
+      <section>
+        <h2 class="eyebrow">Take a payment</h2>
+        <label for="amount">Amount (₹)</label>
+        <input id="amount" type="number" value="10000" min="1">
+        <label for="card">Card</label>
+        <select id="card" onchange="renderCardInfo()">
+          <option value="4242424242424242">4242 · approves</option>
+          <option value="4000000000000002">0002 · insufficient funds</option>
+          <option value="4000000000000119">0119 · bank server error</option>
+          <option value="4000000000005555">5555 · slow bank (times out)</option>
+          <option value="4000000000000259">0259 · charges, then loses the response</option>
+        </select>
+        <div class="cardinfo" id="cardinfo"></div>
+        <button id="pay">Create order &amp; pay</button>
+      </section>
+
+      <section>
+        <h2 class="eyebrow">Bank controls</h2>
+        <label for="latency">Added latency (ms)</label>
+        <input id="latency" type="number" value="0" min="0" step="500">
+        <div class="switch-row">
+          <span>Bank outage</span>
+          <span id="outage-pill" class="pill ok">online</span>
+        </div>
+        <button id="apply-bank" class="secondary">Apply bank settings</button>
+        <button id="toggle-outage" class="secondary">Toggle outage</button>
+      </section>
+
+      <section>
+        <h2 class="eyebrow">Merchant webhook endpoint</h2>
+        <div class="switch-row">
+          <span>Receiving webhooks</span>
+          <span id="merchant-pill" class="pill ok">accepting</span>
+        </div>
+        <button id="toggle-merchant" class="secondary">Toggle merchant</button>
+      </section>
+    </div>
+  </aside>
+
+  <div class="feed-wrap">
+    <div class="feed-tabs">
+      <button id="ftab-payments" class="active" onclick="showFeed('payments')">Payments</button>
+      <button id="ftab-recon" onclick="showFeed('recon')">Reconciliation</button>
+    </div>
+
+    <div class="feed tabview" id="view-payments">
+      <div class="hint">Newest first. Click a row to open its event trace and webhook deliveries.</div>
+      <div id="payments"><div class="empty">No payments yet. Run a lesson, or take one from the Sandbox.</div></div>
+    </div>
+
+    <div class="feed tabview hidden" id="view-recon">
+      <div class="hint">Bank charges vs gateway payments, matched by idempotency key.</div>
+      <div class="recon-summary" id="recon-summary"></div>
+      <div id="recon-table"><div class="empty">Nothing to reconcile yet.</div></div>
+      <button class="secondary" id="settle" style="max-width:220px" onclick="settle()">Settle orphan charges</button>
+    </div>
+  </div>
+</main>
+
+<div id="toasts"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const api = (path, opts) => fetch(path, opts).then((r) => r.json());
+
+const CARDS = {
+  '4242424242424242': { tag: 'approves', info: 'Bank approves and debits the wallet.' },
+  '4000000000000002': { tag: 'insufficient funds', info: 'Bank declines. No money moves, but the webhook is still sent so the shop can ask for another card.' },
+  '4000000000000119': { tag: 'bank server error', info: 'Bank returns 500 before touching the wallet. The gateway can\'t tell if it charged, so the payment is unknown. Here no money moved.' },
+  '4000000000005555': { tag: 'slow bank', info: 'Bank replies after 5s, gateway times out at 3s and marks it unknown. The request is cancelled so the wallet is not touched.' },
+  '4000000000000259': { tag: 'charge, then lost response', info: 'Bank debits the wallet, then returns 500. Gateway marks the payment unknown, but the money is gone. Use reconciliation or retry with the same idempotency key.' },
+};
+
+let outage = false;
+let merchantAccepting = true;
+const openTraces = new Set();
+
+/* ---------- money + formatting ---------- */
+const paise = (rupees) => Math.round(rupees * 100);
+const money = (p) => '₹' + (p / 100).toLocaleString('en-IN');
+const clock = (iso) => new Date(iso).toLocaleTimeString('en-IN', { hour12: false });
+
+/* ---------- toasts ---------- */
+function toast(msg, kind) {
+  const el = document.createElement('div');
+  el.className = 'toast ' + (kind || '');
+  el.textContent = msg;
+  $('toasts').appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .3s'; }, 3200);
+  setTimeout(() => el.remove(), 3600);
+}
+
+/* ---------- core actions ---------- */
+async function order(rupees) {
+  return api('/api/orders', { method: 'POST', body: JSON.stringify({ amount: paise(rupees), currency: 'INR' }) });
+}
+async function pay(cardNumber, { rupees = 10000, idempotencyKey = '' } = {}) {
+  const o = await order(rupees);
+  const body = { card_number: cardNumber };
+  if (idempotencyKey) body.idempotency_key = idempotencyKey;
+  const p = await api(`/api/orders/${o.id}/pay`, { method: 'POST', body: JSON.stringify(body) });
+  await refreshAll();
+  return p;
+}
+async function setBank(controls) {
+  const c = await api('/api/bank/controls', { method: 'POST', body: JSON.stringify(controls) });
+  outage = c.outage; $('latency').value = c.latency_ms; renderPills();
+  return c;
+}
+async function ensureMerchant(accepting) {
+  if (merchantAccepting === accepting) return;
+  const s = await api('/api/merchant/toggle', { method: 'POST' });
+  merchantAccepting = s.accepting; renderPills();
+}
+
+/* ---------- sandbox wiring ---------- */
+$('pay').onclick = async () => {
+  const rupees = parseInt($('amount').value, 10) || 0;
+  const card = $('card').value;
+  const p = await pay(card, { rupees });
+  toast(`Payment ${p.status}${p.failure_reason ? ' · ' + p.failure_reason : ''}`, statusClass(p.status));
+};
+$('apply-bank').onclick = async () => {
+  const c = await setBank({ latency_ms: parseInt($('latency').value, 10) || 0, outage });
+  toast(`Bank settings saved: latency ${c.latency_ms}ms, ${c.outage ? 'offline' : 'online'}`, 'ok');
+};
+$('toggle-outage').onclick = async () => {
+  const c = await setBank({ latency_ms: parseInt($('latency').value, 10) || 0, outage: !outage });
+  toast(`Bank is now ${c.outage ? 'offline' : 'online'}`, c.outage ? 'warn' : 'ok');
+};
+$('toggle-merchant').onclick = async () => {
+  const s = await api('/api/merchant/toggle', { method: 'POST' });
+  merchantAccepting = s.accepting; renderPills();
+  toast(`Merchant is now ${s.accepting ? 'accepting' : 'rejecting'} webhooks`, s.accepting ? 'ok' : 'warn');
+};
+$('reset').onclick = async () => {
+  await api('/api/reset', { method: 'POST' });
+  outage = false; merchantAccepting = true; openTraces.clear();
+  $('latency').value = 0; renderPills(); await refreshAll();
+  toast('Reset done', 'ok');
+};
+
+function renderPills() {
+  const o = $('outage-pill');
+  o.textContent = outage ? 'offline' : 'online';
+  o.className = 'pill ' + (outage ? 'bad' : 'ok');
+  const m = $('merchant-pill');
+  m.textContent = merchantAccepting ? 'accepting' : 'rejecting';
+  m.className = 'pill ' + (merchantAccepting ? 'ok' : 'bad');
+}
+function renderCardInfo() {
+  const c = CARDS[$('card').value];
+  $('cardinfo').textContent = c ? c.info : '';
+}
+
+/* ---------- tabs ---------- */
+function showSide(which) {
+  $('side-lessons').classList.toggle('hidden', which !== 'lessons');
+  $('side-sandbox').classList.toggle('hidden', which !== 'sandbox');
+  $('tab-lessons').classList.toggle('active', which === 'lessons');
+  $('tab-sandbox').classList.toggle('active', which === 'sandbox');
+}
+function showFeed(which) {
+  $('view-payments').classList.toggle('hidden', which !== 'payments');
+  $('view-recon').classList.toggle('hidden', which !== 'recon');
+  $('ftab-payments').classList.toggle('active', which === 'payments');
+  $('ftab-recon').classList.toggle('active', which === 'recon');
+  if (which === 'recon') reconcile();
+}
+
+/* ---------- lessons ---------- */
+const LESSONS = [
+  {
+    n: 1, title: 'The happy path',
+    desc: 'One payment that works, end to end.',
+    body: `<p>A ₹10,000 payment on the approve card. The bank debits the wallet, the payment is approved and the webhook is delivered on the first try.</p>
+      <div class="watch"><b>Watch:</b> four events in the trace, the wallet drops by ₹10,000, and the webhook shows <b>delivered · 1 attempt</b>.</div>`,
+    steps: [
+      { label: 'Run the happy path', fn: async () => {
+        await setBank({ latency_ms: 0, outage: false }); await ensureMerchant(true);
+        const p = await pay('4242424242424242');
+        toast(`Payment ${p.status}, wallet debited ${money(p.amount ?? 1000000)}`, 'ok');
+      }},
+    ],
+  },
+  {
+    n: 2, title: 'A clean decline',
+    desc: 'Insufficient funds is not a failure.',
+    body: `<p>The insufficient-funds card. The bank declines, no money moves, but the webhook is still sent so the shop knows to ask for another card.</p>
+      <div class="watch"><b>Watch:</b> status <b>declined · insufficient_funds</b>, the wallet is unchanged, and the webhook is still delivered. Declined is different from failed.</div>`,
+    steps: [
+      { label: 'Run the decline', fn: async () => {
+        await setBank({ latency_ms: 0, outage: false }); await ensureMerchant(true);
+        const p = await pay('4000000000000002');
+        toast(`Payment ${p.status}, no money moved`, 'warn');
+      }},
+    ],
+  },
+  {
+    n: 3, title: 'The bank is too slow',
+    desc: 'A timeout is unknown, not failed.',
+    body: `<p>The slow card answers at 5 seconds, but the gateway only waits 3. After a timeout the gateway can't know if the bank charged, so it marks the payment <b>unknown</b> instead of failed, and sends no webhook. Telling the shop "failed" could be wrong.</p>
+      <p>Retrying with the same idempotency key resolves an unknown payment. Reconciliation compares against the bank and finds it if the bank did charge.</p>
+      <div class="watch"><b>Watch:</b> the row sits at <b>authorizing</b> for ~3s, then flips to <b>unknown · bank_timeout</b> with no webhook. The wallet is untouched, because the bank stopped when the gateway cancelled, so reconciliation finds nothing for it.</div>`,
+    steps: [
+      { label: 'Run the timeout', fn: async () => {
+        await setBank({ latency_ms: 0, outage: false }); await ensureMerchant(true);
+        const p = await pay('4000000000005555');
+        toast(`Payment ${p.status}: bank timed out at 3s, no webhook sent`, 'warn');
+      }},
+    ],
+  },
+  {
+    n: 4, title: 'Webhook retry & recovery',
+    desc: 'Delivery is best-effort; the gateway retries.',
+    body: `<p>Take the merchant offline, take a payment, and watch the webhook fail and retry with exponential backoff (5s, 10s, 20s, 40s). Bring the merchant back and it recovers on its own.</p>
+      <p>The payment stays <b>approved</b> the whole time, only the webhook is failing. If it never gets through, the merchant can <b>poll the gateway</b> for the status instead.</p>
+      <div class="watch"><b>Watch:</b> webhook goes <b>pending</b> with climbing attempts, then <b>delivered</b> once the merchant is back. The header still counts the payment as approved.</div>`,
+    steps: [
+      { label: '1 · Take the merchant offline', fn: async () => { await ensureMerchant(false); toast('Merchant is now rejecting webhooks', 'warn'); }},
+      { label: '2 · Take a payment', fn: async () => {
+        await setBank({ latency_ms: 0, outage: false });
+        const p = await pay('4242424242424242');
+        toast(`Payment ${p.status}, webhook will retry`, 'ok');
+      }},
+      { label: '3 · Bring the merchant back', fn: async () => { await ensureMerchant(true); toast('Merchant is back, webhook goes through on the next retry', 'ok'); }},
+      { label: 'Poll the gateway for status', fn: async () => {
+        const list = await api('/api/payments'); if (!list.length) return toast('No payments to poll yet', 'warn');
+        const s = await api('/api/payments/' + list[0].id);
+        toast(`Gateway says: ${s.status}${s.failure_reason ? ' · ' + s.failure_reason : ''}`, statusClass(s.status));
+      }},
+    ],
+  },
+  {
+    n: 5, title: 'Double charge & reconciliation',
+    desc: 'Money moved but the gateway never saw the answer.',
+    body: `<p>The crash card debits the wallet, records the charge, then answers 500. The gateway marks the payment <b>unknown</b> and holds the webhook, but the money is already gone.</p>
+      <p><b>Without an idempotency key:</b> a retry charges a second time. Two debits for one purchase. Open the reconciliation view to spot the orphan, then settle to reverse it.</p>
+      <p><b>With the same idempotency key:</b> the retry replays the bank's earlier decision instead of charging again. Only one debit.</p>
+      <div class="watch"><b>Watch:</b> the wallet after each step, and the reconciliation view where the orphan charge is flagged in red.</div>`,
+    steps: [
+      { label: '1 · Charge, then lose the response', fn: async () => {
+        await setBank({ latency_ms: 0, outage: false }); await ensureMerchant(true);
+        const p = await pay('4000000000000259');
+        toast(`Payment ${p.status}, but the wallet was debited`, 'warn');
+      }},
+      { label: '2a · Retry WITHOUT the key (double charge)', fn: async () => {
+        const p = await pay('4242424242424242');
+        toast(`Retry ${p.status}: second charge for the same purchase`, 'warn');
+      }},
+      { label: '2b · Open reconciliation', fn: async () => { showFeed('recon'); toast('Orphan charge flagged: bank charged but the gateway payment is unknown', 'warn'); }},
+      { label: '2c · Settle orphan charges', fn: async () => { await settle(); }},
+      { label: '3 · Instead: crash again, retry WITH the same key', fn: async () => {
+        await setBank({ latency_ms: 0, outage: false });
+        const first = await pay('4000000000000259');
+        const p = await pay('4000000000000259', { idempotencyKey: first.idempotency_key });
+        toast(`Retry ${p.status}: same key, no second charge`, 'ok');
+      }},
+    ],
+  },
+];
+
+function renderLessons() {
+  $('lessons').innerHTML = LESSONS.map((L, i) => `
+    <div class="lesson">
+      <div class="head" onclick="toggleLesson(${i})">
+        <div class="num">${L.n}</div>
+        <div><div class="t">${L.title}</div><div class="d">${L.desc}</div></div>
+      </div>
+      <div class="body ${i === 0 ? '' : 'hidden'}" id="lbody-${i}">
+        ${L.body}
+        ${L.steps.map((s, j) => `<button class="small ${j === 0 ? '' : 'secondary'}" onclick="runStep(${i},${j})">${s.label}</button>`).join('')}
+      </div>
+    </div>`).join('');
+}
+function toggleLesson(i) { $('lbody-' + i).classList.toggle('hidden'); }
+async function runStep(i, j) {
+  try { await LESSONS[i].steps[j].fn(); }
+  catch (e) { toast('Something went wrong running that step', 'bad'); console.error(e); }
+}
+
+/* ---------- payments feed ---------- */
+const statusClass = (s) => ({ approved: 'ok', declined: 'warn', failed: 'bad', unknown: 'warn' }[s] || '');
+const whClass = (s) => ({ delivered: 'ok', failed: 'bad' }[s] || '');
+
+function renderPayments(payments) {
+  const counts = { approved: 0, declined: 0, failed: 0, unknown: 0 };
+  payments.forEach((p) => { if (p.status in counts) counts[p.status]++; });
+  $('stat-approved').textContent = counts.approved;
+  $('stat-declined').textContent = counts.declined;
+  $('stat-failed').textContent = counts.failed;
+  $('stat-unknown').textContent = counts.unknown;
+
+  if (!payments.length) {
+    $('payments').innerHTML = '<div class="empty">No payments yet. Run a lesson, or take one from the Sandbox.</div>';
+    return;
+  }
+  $('payments').innerHTML = payments.map((p) => `
+    <details class="payment" data-id="${p.id}" ${openTraces.has(p.id) ? 'open' : ''}>
+      <summary>
+        <span class="amount">${money(p.amount)}</span>
+        <span>&middot;&middot;${p.card_last4}</span>
+        <span class="id">${p.id}</span>
+        <span class="status ${statusClass(p.status)}">${p.status}${p.failure_reason ? ' &middot; ' + p.failure_reason : ''}</span>
+      </summary>
+      <div class="trace">
+        <h3>Event trace</h3>
+        ${p.events.map((e) => `
+          <div class="event">
+            <span class="t">${clock(e.created_at)}</span>
+            <span class="type">${e.type}</span>
+            <span class="detail">${e.detail ?? ''}</span>
+          </div>`).join('')}
+        <h3>Webhook deliveries</h3>
+        ${(p.webhooks ?? []).map((w) => `
+          <div class="wh">
+            <span>${w.event_type}</span>
+            <span class="${whClass(w.status)}">${w.status}</span>
+            <span class="detail">${w.attempts} attempt${w.attempts === 1 ? '' : 's'}${w.last_error ? ' &middot; ' + w.last_error : ''}</span>
+          </div>`).join('') || '<div class="wh"><span class="detail">none queued</span></div>'}
+        <div class="rowacts">
+          <button class="secondary small" onclick="pollOne('${p.id}')">Poll status</button>
+          ${p.status === 'unknown' && p.card_last4 === '0259' ? `<button class="secondary small" onclick="retryWithKey('${p.idempotency_key}')">Retry with same key</button>` : ''}
+        </div>
+      </div>
+    </details>`).join('');
+
+  document.querySelectorAll('.payment').forEach((el) => {
+    el.addEventListener('toggle', () => {
+      el.open ? openTraces.add(el.dataset.id) : openTraces.delete(el.dataset.id);
+    });
+  });
+}
+
+async function pollOne(id) {
+  const s = await api('/api/payments/' + id);
+  toast(`Gateway says: ${s.status}${s.failure_reason ? ' · ' + s.failure_reason : ''}`, statusClass(s.status));
+}
+// Only the 0259 card gets this button: the gateway stores last4, not the full card.
+async function retryWithKey(key) {
+  const p = await pay('4000000000000259', { idempotencyKey: key });
+  toast(`Retry ${p.status}: same key, no second charge`, p.status === 'approved' ? 'ok' : 'warn');
+}
+
+/* ---------- reconciliation ---------- */
+async function reconcile() {
+  const r = await api('/api/reconcile');
+  $('recon-summary').innerHTML = `
+    <div class="metric"><div class="n">${money(r.bank_debited || 0)}</div><div class="l">Debited at bank</div></div>
+    <div class="metric"><div class="n ${r.orphan_count ? 'bad' : 'ok'}">${money(r.orphan_total || 0)}</div><div class="l">Orphaned (${r.orphan_count || 0})</div></div>`;
+  if (!r.rows || !r.rows.length) {
+    $('recon-table').innerHTML = '<div class="empty">Nothing to reconcile yet. Run lesson 5 to create a mismatch.</div>';
+    $('settle').style.display = 'none';
+    return;
+  }
+  $('settle').style.display = r.orphan_count ? '' : 'none';
+  $('recon-table').innerHTML = `
+    <table class="recon">
+      <thead><tr><th>Idempotency key</th><th>Amount</th><th>Bank</th><th>Gateway</th><th>Verdict</th></tr></thead>
+      <tbody>
+        ${r.rows.map((row) => `
+          <tr class="${row.verdict}">
+            <td>${row.key}</td>
+            <td>${money(row.amount)}</td>
+            <td>${row.bank_status}</td>
+            <td>${row.gateway_status}</td>
+            <td class="v verdict">${row.verdict === 'orphan' ? 'orphan · needs reversal' : row.verdict}</td>
+          </tr>`).join('')}
+      </tbody>
+    </table>`;
+}
+async function settle() {
+  const r = await api('/api/settle', { method: 'POST' });
+  await refreshAll();
+  showFeed('recon');
+  toast(r.reversed ? `Reversed ${r.reversed} orphan charge${r.reversed === 1 ? '' : 's'}, wallet restored` : 'Nothing to reverse', r.reversed ? 'ok' : 'warn');
+}
+
+/* ---------- refresh ---------- */
+async function refreshPayments() { renderPayments(await api('/api/payments')); }
+async function refreshWallet() {
+  const w = await api('/api/wallet');
+  $('wallet').textContent = money(w.balance);
+}
+async function refreshAll() {
+  await Promise.all([refreshPayments(), refreshWallet()]);
+  if (!$('view-recon').classList.contains('hidden')) reconcile();
+}
+
+async function init() {
+  renderLessons(); renderCardInfo();
+  const c = await api('/api/bank/controls'); outage = c.outage; $('latency').value = c.latency_ms;
+  const m = await api('/api/merchant/status'); merchantAccepting = m.accepting;
+  renderPills();
+  showFeed('payments');
+  await refreshAll();
+  setInterval(refreshAll, 2000);
+}
+init();
+</script>
+</body>
+</html>

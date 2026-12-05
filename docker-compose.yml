@@ -1,0 +1,35 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: gateway
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      retries: 15
+
+  gateway:
+    build: ./gateway
+    ports:
+      - "8080:8080"
+    environment:
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/gateway?sslmode=disable
+      BANK_URL: http://bank:8081
+      MERCHANT_WEBHOOK_URL: http://merchant:8082/webhooks/payments
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:-dev-secret}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      bank:
+        condition: service_started
+      merchant:
+        condition: service_started
+
+  bank:
+    build: ./bank
+
+  merchant:
+    build: ./merchant
+    environment:
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:-dev-secret}
